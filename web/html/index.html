@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
+
+<title>Planning</title>
+</head>
+
+<nav class="no-print">
+  <div class="menu-bar">
+
+    <!-- MENU FICHIER -->
+    <div class="menu">
+      <button class="menu-button" type="button">
+        Fichier <i class="fa-solid fa-chevron-down"></i>
+      </button>
+
+      <div class="dropdown">
+        <button onclick="triggerImport()">
+          <i class="fa-solid fa-folder-open"></i>
+          Charger
+        </button>
+
+        <button onclick="exportJSON()">
+          <i class="fa-solid fa-floppy-disk"></i>
+          Sauvegarder
+        </button>
+
+        <div class="dropdown-divider"></div>
+
+        <div class="submenu">
+          <button type="button" class="submenu-trigger">
+            <i class="fa-solid fa-file-export"></i>
+            Exporter
+            <i class="fa-solid fa-chevron-right submenu-arrow"></i>
+          </button>
+
+          <div class="submenu-content">
+            <button onclick="exportCalendar('png')">
+              <i class="fa-solid fa-image"></i> .png
+            </button>
+
+            <button onclick="exportCalendar('jpg')">
+              <i class="fa-solid fa-image"></i> .jpg
+            </button>
+
+            <button onclick="exportCalendar('pdf')">
+              <i class="fa-solid fa-file-pdf"></i> .pdf
+            </button>
+          </div>
+        </div>
+
+        <div class="dropdown-divider"></div>
+
+        <button onclick="openResetModal()" class="reset-menu-button">
+          <i class="fa-solid fa-eraser"></i>
+          Réinitialiser le planning
+        </button>
+
+        <div class="dropdown-divider"></div>
+
+        <button onclick="window.print()">
+          <i class="fa-solid fa-print"></i>
+          Imprimer
+        </button>
+      </div>
+    </div>
+
+    <!-- MENU ÉDITION -->
+    <div class="menu">
+      <button class="menu-button" type="button">
+        Édition <i class="fa-solid fa-chevron-down"></i>
+      </button>
+
+      <div class="dropdown">
+        <button onclick="openTypesModal()">
+          <i class="fa-solid fa-calendar-days"></i>
+          Gestion des types de journées
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+</nav>
+
+<!-- ==== BODY ==== -->
+<body>
+  <div class="container">
+    <section class="panel">
+      <div id="printArea" class="print-area">
+
+        <div class="month-header">
+          <div class="month-container">
+            <button class="secondary no-print" onclick="changeMonth(-1)"><i class="fa-solid fa-angle-left"></i></button>
+            <h2 id="monthTitle"></h2>
+            <button class="secondary no-print" onclick="changeMonth(1)"><i class="fa-solid fa-angle-right"></i></button>
+          </div>
+        </div>
+        <div id="calendar" class="calendar"></div>
+      </div>
+      <div id="legend" class="legend"></div>
+    </section>
+
+    <!-- Statistiques -->
+    <section class="panel statistique no-print">
+      <h2 class="title"><i class="fa-solid fa-chart-simple"></i>Statistiques</h2>
+      <div class="stats_container">
+        <div class="stats_countDays">
+          <h3>Total de types de journée</h3>
+          <div id="stats" class="stats"></div>
+        </div>
+        <div class="stat_hoursWorked">
+          <h3>Nombre d'heures travaillées</h3>
+          <div id="stats_hours" class="stats"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal : Gestion des types de journée -->
+    <dialog id="typesModal" class="types-modal">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-calendar-days"></i><span>Gestion des types de journées</span></h2>
+
+        <button class="modal-close" onclick="closeTypesModal()" aria-label="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <h3>Types existants</h3>
+        <div id="typesList" class="types-list"></div>
+
+        <div class="modal-add">
+          <h3>Ajouter un type de journée</h3>
+          <div id="typeError" class="form-error"></div>
+          <div class="controls">
+            <div class="field">
+              <label for="newTypeColor">Couleur</label>
+              <input id="newTypeColor" type="color" value="#dce8f5">
+            </div>
+            <div class="field">
+              <label for="newTypeName">Nom du poste</label>
+              <input id="newTypeName" placeholder="Ex : Nuit">
+            </div>
+            <div class="field">
+              <label for="newTypeHours">Durée (h:min)</label>
+              <input id="newTypeHours" type="text" inputmode="text" placeholder="Ex : 7h20">
+            </div>
+            <button onclick="addType()">
+              <i class="fa-solid fa-plus"></i> Ajouter
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Modal : Réinitialisation du planning -->
+    <dialog id="resetModal" class="reset-modal">
+      <div class="reset-modal-header">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <h2>Réinitialiser le planning</h2>
+      </div>
+
+      <div class="reset-modal-body">
+        <p>Attention ! Cette action va supprimer toutes les affectations et toutes les notes enregistrées dans les journées du planning.</p>
+        <p><strong>Les types de journées, leurs couleurs et leurs abréviations seront conservés.</strong></p>
+        <p>Souhaites-tu vraiment continuer ?</p>
+      </div>
+
+      <div class="reset-modal-footer">
+        <button class="secondary" onclick="closeResetModal()">Annuler</button>
+        <button class="danger" onclick="confirmReset()"><i class="fa-solid fa-trash"></i>Réinitialiser</button>
+      </div>
+    </dialog>
+  </div>
+  
+  <!-- MODALE DE CONFIRMATION IMPORTATION -->
+  <dialog id="importConfirmModal" class="custom-modal">
+    <div class="modal-content">
+      <h3>Remplacer le planning ?</h3>
+      <p>Souhaites-tu vraiment remplacer le planning actuel par celui contenu dans ce fichier ?</p>
+      <div class="modal-actions">
+        <button type="button" class="secondary"
+          onclick="cancelImport()">
+          Annuler
+        </button>
+
+        <button type="button" class="danger"
+          onclick="confirmImport()">
+          Remplacer
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal : Suppression types de journées -->
+  <dialog id="deleteTypeModal" class="custom-modal">
+    <div class="modal-content">
+      <h3>Supprimer ce type de journée ?</h3>
+      <p>Es-tu sûr de vouloir supprimer <strong id="deleteTypeName"></strong> ?</p>
+      <p>Les journées associées à ce type ne conserveront plus leur affectation.</p>
+
+      <div class="modal-actions">
+        <button type="button" onclick="cancelDeleteType()">Annuler</button>
+        <button type="button" class="danger" onclick="confirmDeleteType()">Supprimer</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NOTIFICATIONS -->
+  <div id="toastContainer" aria-live="polite"></div>
+</body>
+</html>
